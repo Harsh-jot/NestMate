@@ -1,0 +1,531 @@
+<!-- ✦ Designed & Built by Harshjot ❤️ -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NestMate Your Matches</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="matches-page">
+  <nav class="nav">
+    <a href="index.html" class="logo" style="text-decoration:none">Nest<span>Mate</span><em>&#10022;</em></a>
+    <div class="nav-right">
+      <a href="index.html" class="nav-link">Back to Form</a>
+      <div class="nav-tag">SDA IMB 2026-28</div>
+    </div>
+  </nav>
+
+  <div class="matches-hero">
+    <h1>Your <em>matches</em></h1>
+    <p>Enter the email you used when submitting your profile. We score compatibility across 12 lifestyle dimensions without revealing anyone's private details.</p>
+  </div>
+
+  <div class="email-lookup" id="lookupSection">
+    <div style="font-size:3rem;margin-bottom:1rem">🔍</div>
+    <h2>Find My Matches</h2>
+    <p>Contact info stays private until both sides are matched by admin.</p>
+    <div class="lookup-form">
+      <input type="email" id="lookupEmail" placeholder="your@email.com" />
+      <button class="btn-primary" id="searchBtn" onclick="findMatches()">Search</button>
+    </div>
+    <div id="lookupError" class="error-msg" style="margin-top:0.8rem;display:none"></div>
+  </div>
+
+  <div class="matches-container" id="matchesContainer" style="display:none">
+    <div id="matchesInner"></div>
+  </div>
+
+  <div class="hiw-section">
+    <div class="hiw-card">
+      <div class="hiw-num">01</div>
+      <h3>You fill the form</h3>
+      <p>60+ questions covering lifestyle, habits, accommodation and dealbreakers.</p>
+    </div>
+    <div class="hiw-card">
+      <div class="hiw-num">02</div>
+      <h3>12-dimension scoring</h3>
+      <p>Sleep, food, cleanliness, budget, social, noise, smoking, schedule, cooking, accommodation, guests, sharing.</p>
+    </div>
+    <div class="hiw-card">
+      <div class="hiw-num">03</div>
+      <h3>Scores not data</h3>
+      <p>You see compatibility % and shared tags. Phone numbers stay hidden until confirmed.</p>
+    </div>
+    <div class="hiw-card">
+      <div class="hiw-num">04</div>
+      <h3>Email on match</h3>
+      <p>Once admin runs matching, both parties get an intro email with contact details.</p>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="logo">Nest<span>Mate</span></div>
+    <p> · SDA IMB 2026-28 · Responses are private · </p>
+    <div class="footer-links">
+      <a href="index.html">Form</a>
+      <a href="admin.html">Admin</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+var APPS_SCRIPT_URL = 'YOUR_APPS_SCRIPT_URL_HERE';
+
+// 12 dimensions — weights sum to 100, mirror apps-script.gs
+var DIMENSIONS = [
+  { key: 'sleep',       label: 'Sleep Schedule',       weight: 10 },
+  { key: 'food',        label: 'Food and Diet',        weight: 13 },
+  { key: 'cleanliness', label: 'Cleanliness',          weight: 11 },
+  { key: 'budget',      label: 'Budget Range',         weight: 12 },
+  { key: 'social',      label: 'Social Habits',        weight:  6 },
+  { key: 'noise',       label: 'Noise Tolerance',      weight:  9 },
+  { key: 'smoking',     label: 'Smoking and Alcohol',  weight: 13 },
+  { key: 'schedule',    label: 'Daily Schedule',       weight:  5 },
+  { key: 'cooking',     label: 'Cooking Habits',       weight:  4 },
+  { key: 'accomm',      label: 'Accommodation Fit',    weight:  5 },
+  { key: 'guests',      label: 'Guest Policy',         weight:  8 },
+  { key: 'sharing',     label: 'Sharing',              weight:  4 }
+];
+
+function findMatches() {
+  var email = document.getElementById('lookupEmail').value.trim();
+  var errEl = document.getElementById('lookupError');
+  errEl.style.display = 'none';
+
+  if (!email || email.indexOf('@') < 1) {
+    errEl.textContent = 'Please enter a valid email address.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  var btn = document.getElementById('searchBtn');
+  btn.textContent = 'Searching...';
+  btn.disabled = true;
+
+  var done = function() { btn.textContent = 'Search'; btn.disabled = false; };
+
+  if (APPS_SCRIPT_URL !== 'YOUR_APPS_SCRIPT_URL_HERE') {
+    fetch(APPS_SCRIPT_URL + '?action=getMatches&email=' + encodeURIComponent(email))
+      .then(function(r) { return r.json(); })
+      .then(function(json) {
+        if (json.error) throw new Error(json.error);
+        renderMatches(email, json.profiles || []);
+        done();
+      })
+      .catch(function(err) {
+        errEl.textContent = err.message || 'Could not load. Try again.';
+        errEl.style.display = 'block';
+        done();
+      });
+  } else {
+    renderMatches(email, getDemoData(email));
+    done();
+  }
+}
+
+document.getElementById('lookupEmail').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') findMatches();
+});
+
+function renderMatches(myEmail, profiles) {
+  var me = null;
+  for (var i = 0; i < profiles.length; i++) {
+    if (profiles[i].email.toLowerCase() === myEmail.toLowerCase()) { me = profiles[i]; break; }
+  }
+  if (!me) {
+    var e = document.getElementById('lookupError');
+    e.textContent = 'Profile not found. Check you used the same email as your form submission.';
+    e.style.display = 'block';
+    return;
+  }
+
+  var others = profiles.filter(function(p) { return p.email.toLowerCase() !== myEmail.toLowerCase(); });
+  var scored = others.map(function(p) { return Object.assign({}, p, { scores: computeScores(me, p) }); });
+  scored.sort(function(a, b) { return b.scores.total - a.scores.total; });
+  var top = scored.slice(0, 6);
+
+  document.getElementById('lookupSection').style.display = 'none';
+  document.getElementById('matchesContainer').style.display = 'block';
+  var container = document.getElementById('matchesInner');
+
+  if (top.length === 0) {
+    container.innerHTML = '<div class="no-matches"><p style="font-size:1.1rem;color:var(--text)">No profiles yet!</p><p>Share the form link and come back once more people submit.</p></div>';
+    return;
+  }
+
+  var html = '<div style="margin-bottom:2rem;padding:1.5rem;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-lg);display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap">'
+    + '<div><div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin-bottom:0.3rem">Your profile</div>'
+    + '<div style="font-family:var(--fh);font-size:1.3rem;font-weight:700">' + x(me.name) + '</div>'
+    + '<div style="font-size:0.82rem;color:var(--text2)">' + x(me.email) + ' &middot; ' + x(me.gender || '') + ' &middot; ' + x(me.age || '') + ' yrs</div></div>'
+    + '<div style="margin-left:auto;text-align:right"><div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin-bottom:0.3rem">Pool size</div>'
+    + '<div style="font-family:var(--fh);font-size:1.8rem;font-weight:800;color:var(--accent)">' + profiles.length + '</div></div></div>'
+    + '<div class="matches-heading">Top ' + top.length + ' compatible flatmates &mdash; 12-dimension scoring</div>';
+
+  for (var j = 0; j < top.length; j++) {
+    var m = top[j];
+    var pct = m.scores.total;
+    var isGhost = m.ghost === 'true';
+    var shared = getSharedTags(me, m);
+    var diff = getDiffTags(me, m);
+    var showContact = isGhost || (m.share_contact === 'Yes' && pct >= 70);
+
+    var ghostBadge = isGhost
+      ? '<span style="background:rgba(232,255,107,0.12);border:1px solid rgba(232,255,107,0.3);color:var(--accent);border-radius:100px;padding:0.15rem 0.7rem;font-size:0.7rem;margin-left:0.5rem">NestMate Coordinator</span>'
+      : '';
+
+    var contactHTML = showContact
+      ? '<div class="contact-reveal"><strong>&#128275; Contact Details</strong>'
+        + (m.name ? '<div>&#128100;  ' + x(isGhost ? m.name : m.name.split(' ')[0]) + '</div>' : '')
+        + (m.instagram ? '<div>&#128248; <a href="' + x(m.instagram) + '" target="_blank" rel="noopener">Instagram</a></div>' : '')
+        + (isGhost && m.email ? '<div>&#128231; <a href="mailto:' + x(m.email) + '" target="_blank" rel="noopener">Email</a></div>' : '')
+        + (isGhost ? '<div style="font-size:0.78rem;color:var(--text3);margin-top:0.4rem">Batch coordination account &mdash; reach out for any help.</div>' : '')
+        + '</div>'
+      : '<div class="locked-contact">&#128274; Contact hidden &mdash; emailed to both once admin runs matching.</div>';
+
+    var bars = '';
+    for (var k = 0; k < DIMENSIONS.length; k++) {
+      var d = DIMENSIONS[k];
+      var val = m.scores.dims[d.key] || 0;
+      bars += '<div class="breakdown-row">'
+        + '<div class="breakdown-label">' + d.label + '</div>'
+        + '<div class="breakdown-bar"><div class="breakdown-fill" style="width:' + val + '%"></div></div>'
+        + '<div class="breakdown-pct">' + val + '%</div></div>';
+    }
+
+    var sharedTags = shared.map(function(t) { return '<span class="match-tag good">&#10003; ' + x(t) + '</span>'; }).join('');
+    var diffTags   = diff.map(function(t)   { return '<span class="match-tag warn">&#9651; ' + x(t) + '</span>'; }).join('');
+    var border = isGhost ? 'border-color:rgba(232,255,107,0.4);' : '';
+    var rankTxt = j === 0 ? '&#9733;' : String(j + 1);
+
+    html += '<div class="match-card" style="' + border + '">'
+      + '<div class="match-rank">' + rankTxt + '</div>'
+      + '<div class="match-info">'
+      + '<h3>' + x(isGhost ? m.name : maskName(m.name)) + ghostBadge + '</h3>'
+      + '<p>' + x(m.gender || '-') + ' &middot; ' + x(m.food_pref || '-') + ' &middot; ' + x(m.sleep_schedule || '-') + ' &middot; ' + x(m.budget || '-') + '</p>'
+      + '<div class="match-tags">' + sharedTags + diffTags + '</div>'
+      + '<div class="breakdown">' + bars + '</div>'
+      + contactHTML
+      + '</div>'
+      + '<div class="match-score-col">'
+      + '<div class="score-ring" style="--pct:' + pct + '%"><div class="score-inner"><strong>' + pct + '%</strong><span>match</span></div></div>'
+      + '<div class="score-label">' + getLabel(pct) + '</div>'
+      + '</div></div>';
+  }
+
+  container.innerHTML = html;
+}
+
+// === 12-DIMENSION ENGINE ===
+
+function computeScores(a, b) {
+  var dims = {
+    sleep:       scoreSleep(a, b),
+    food:        scoreFood(a, b),
+    cleanliness: scoreCleanliness(a, b),
+    budget:      scoreBudget(a, b),
+    social:      scoreSocial(a, b),
+    noise:       scoreNoise(a, b),
+    smoking:     scoreSubstances(a, b),
+    schedule:    scoreDailySchedule(a, b),
+    cooking:     scoreCooking(a, b),
+    accomm:      scoreAccommodation(a, b),
+    guests:      scoreGuests(a, b),
+    sharing:     scoreSharing(a, b)
+  };
+  var total = 0;
+  for (var i = 0; i < DIMENSIONS.length; i++) {
+    total += (dims[DIMENSIONS[i].key] * DIMENSIONS[i].weight) / 100;
+  }
+  return { dims: dims, total: Math.round(Math.min(100, total)) };
+}
+
+function scoreSleep(a, b) {
+  function v(s) { return !s ? 2 : s.indexOf('Early') > -1 ? 1 : s.indexOf('Night') > -1 ? 3 : 2; }
+  var d = Math.abs(v(a.sleep_schedule) - v(b.sleep_schedule));
+  return d === 0 ? 100 : d === 1 ? 60 : 10;
+}
+
+function scoreFood(a, b) {
+  if (!a.food_pref || !b.food_pref) return 50;
+  if (a.food_pref === b.food_pref) return 100;
+  if (a.food_pref.indexOf('Flexible') > -1 || b.food_pref.indexOf('Flexible') > -1) return 75;
+  function sv(p) { return p.indexOf('Vegetarian') > -1 || p === 'Jain' || p === 'Vegan'; }
+  if (sv(a.food_pref) && b.food_pref === 'Non-Vegetarian') return 10;
+  if (sv(b.food_pref) && a.food_pref === 'Non-Vegetarian') return 10;
+  if ((a.food_pref === 'Eggetarian' && b.food_pref.indexOf('Vegetarian') > -1) ||
+      (b.food_pref === 'Eggetarian' && a.food_pref.indexOf('Vegetarian') > -1)) return 60;
+  return 40;
+}
+
+function scoreCleanliness(a, b) {
+  var wa = wAvg([parseFloat(a.cleanliness_scale), parseFloat(a.organized_scale)], [0.6, 0.4]);
+  var wb = wAvg([parseFloat(b.cleanliness_scale), parseFloat(b.organized_scale)], [0.6, 0.4]);
+  if (isNaN(wa) || isNaN(wb)) { var d0 = Math.abs(parseFloat(a.cleanliness_scale) - parseFloat(b.cleanliness_scale)); return isNaN(d0) ? 50 : d0 === 0 ? 100 : d0 === 1 ? 75 : d0 === 2 ? 40 : 10; }
+  var d = Math.abs(wa - wb);
+  return d < 0.5 ? 100 : d < 1.0 ? 80 : d < 1.5 ? 55 : d < 2.5 ? 30 : 5;
+}
+
+var BUDGETS = ['Under Rs20000', 'Rs20000 to Rs30000', 'Rs30000 to Rs40000', 'Rs40000 to Rs50000', 'Above Rs50000'];
+var BUDGET_LABELS = ['Under \u20b920,000', '\u20b920,000 \u2013 \u20b930,000', '\u20b930,000 \u2013 \u20b940,000', '\u20b940,000 \u2013 \u20b950,000', 'Above \u20b950,000'];
+function budgetIdx(v) {
+  if (!v) return -1;
+  for (var i = 0; i < BUDGET_LABELS.length; i++) { if (v === BUDGET_LABELS[i]) return i; }
+  return -1;
+}
+function scoreBudget(a, b) {
+  var ai = budgetIdx(a.budget), bi = budgetIdx(b.budget);
+  if (ai === -1 || bi === -1) return 50;
+  var d = Math.abs(ai - bi);
+  return d === 0 ? 100 : d === 1 ? 65 : d === 2 ? 25 : 5;
+}
+
+function scoreSocial(a, b) {
+  var pairs = [['party', 1.0], ['weekend_vibe', 0.8], ['outings', 0.6], ['study_habit', 0.6]];
+  var s = 0, c = 0;
+  for (var i = 0; i < pairs.length; i++) {
+    var k = pairs[i][0], w = pairs[i][1];
+    if (a[k] && b[k]) { s += (a[k] === b[k] ? 100 : 35) * w; c += w; }
+  }
+  return c ? Math.round(s / c) : 50;
+}
+
+function scoreNoise(a, b) {
+  var aTol = parseFloat(a.noise_tolerance), bTol = parseFloat(b.noise_tolerance);
+  var aSen = parseFloat(a.sleep_sensitivity), bSen = parseFloat(b.sleep_sensitivity);
+  var score = 100;
+  if (!isNaN(aSen) && !isNaN(bTol)) { var c1 = aSen - bTol; if (c1 > 2) score -= 40; else if (c1 > 1) score -= 20; }
+  if (!isNaN(bSen) && !isNaN(aTol)) { var c2 = bSen - aTol; if (c2 > 2) score -= 40; else if (c2 > 1) score -= 20; }
+  var ts = (!isNaN(aTol) && !isNaN(bTol)) ? numRaw(aTol, bTol) : 50;
+  return Math.round(Math.max(0, score * 0.6 + ts * 0.4));
+}
+
+function scoreSubstances(a, b) {
+  var score = 100;
+  var aSm = a.smoking || '', bSm = b.smoking || '';
+  if (aSm && bSm && aSm !== bSm) {
+    if ((aSm === 'No' && bSm !== 'No') || (bSm === 'No' && aSm !== 'No')) score -= 40; else score -= 10;
+  }
+  var aA = a.alcohol || '', bA = b.alcohol || '';
+  if (aA && bA && aA !== bA) {
+    if ((aA.indexOf("don't") > -1) !== (bA.indexOf("don't") > -1)) score -= 25;
+    else if (aA === 'Daily' || bA === 'Daily') score -= 15;
+    else score -= 10;
+  }
+  if (a.smoke_comfort && a.smoke_comfort.indexOf('dealbreaker') > -1 && b.smoking && b.smoking !== 'No') score -= 20;
+  if (b.smoke_comfort && b.smoke_comfort.indexOf('dealbreaker') > -1 && a.smoking && a.smoking !== 'No') score -= 20;
+  return Math.max(0, score);
+}
+
+var WAKES  = ['Before 6 AM', '6-7 AM', '7-8 AM', '8-9 AM', 'After 9 AM'];
+var SLEEPS = ['Before 10 PM', '10-11 PM', '11 PM-12 AM', '12-1 AM', 'After 1 AM'];
+function orderIdx(arr, v) {
+  if (!v) return -1;
+  for (var i = 0; i < arr.length; i++) { if (arr[i] === v || v.indexOf(arr[i].split('-')[0]) > -1) return i; }
+  return -1;
+}
+function scoreOrder2(arr, av, bv) {
+  var ai = orderIdx(arr, av), bi = orderIdx(arr, bv);
+  if (ai === -1 || bi === -1) return 50;
+  var d = Math.abs(ai - bi);
+  return d === 0 ? 100 : d === 1 ? 75 : d === 2 ? 45 : 15;
+}
+function scoreDailySchedule(a, b) {
+  var ws = scoreOrder2(WAKES, a.wakeup_time, b.wakeup_time);
+  var ss = scoreOrder2(SLEEPS, a.sleep_time, b.sleep_time);
+  var aW = orderIdx(WAKES, a.wakeup_time), aS = orderIdx(SLEEPS, a.sleep_time);
+  var bW = orderIdx(WAKES, b.wakeup_time), bS = orderIdx(SLEEPS, b.sleep_time);
+  var cross = 0;
+  if (aW === 0 && bS >= 3) cross += 20;
+  if (bW === 0 && aS >= 3) cross += 20;
+  return Math.max(0, Math.round((ws + ss) / 2 - cross));
+}
+
+function scoreCooking(a, b) {
+  var aC = a.cook_freq || '', bC = b.cook_freq || '';
+  var aK = a.kitchen_pref || '', bK = b.kitchen_pref || '';
+  var score = 65;
+  if (aC.indexOf('Never') > -1 && bC.indexOf('Never') > -1) score = 100;
+  else if (aC === bC) score = 85;
+  else if (aC.indexOf('Daily') > -1 && bC.indexOf('Daily') > -1) score = 55;
+  if (aK && bK) {
+    if (aK === bK) score = Math.min(100, score + 15);
+    else if ((aK.indexOf('No cooking') > -1 && bC.indexOf('Daily') > -1) ||
+             (bK.indexOf('No cooking') > -1 && aC.indexOf('Daily') > -1)) score -= 20;
+  }
+  return Math.max(0, score);
+}
+
+function scoreAccommodation(a, b) {
+  var s = 0, c = 0;
+  if (a.room_pref && b.room_pref) {
+    if (a.room_pref === b.room_pref) s += 100;
+    else if (a.room_pref.indexOf('Either') > -1 || b.room_pref.indexOf('Either') > -1 ||
+             a.room_pref.indexOf('No pref') > -1 || b.room_pref.indexOf('No pref') > -1) s += 70;
+    else s += 20;
+    c++;
+  }
+  var keys = ['stay_duration', 'flat_size', 'flat_people', 'distance_college'];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (a[k] && b[k]) { s += a[k] === b[k] ? 100 : 40; c++; }
+  }
+  return c ? Math.round(s / c) : 50;
+}
+
+function scoreGuests(a, b) {
+  var score = 100;
+  if (a.guest_policy && b.guest_policy) {
+    if (a.guest_policy.indexOf('no guests') > -1 && b.guest_policy.indexOf('Frequent') > -1) score -= 50;
+    if (b.guest_policy.indexOf('no guests') > -1 && a.guest_policy.indexOf('Frequent') > -1) score -= 50;
+  }
+  if (a.overnight_guests && b.overnight_guests) {
+    if (a.overnight_guests.indexOf('Not comfortable') > -1 && b.overnight_guests.indexOf('fine') > -1) score -= 25;
+    if (b.overnight_guests.indexOf('Not comfortable') > -1 && a.overnight_guests.indexOf('fine') > -1) score -= 25;
+  }
+  if (a.guest_freq && b.guest_freq && a.guest_freq === b.guest_freq) score = Math.min(100, score + 10);
+  return Math.max(0, score);
+}
+
+function scoreSharing(a, b) {
+  var score = 50;
+  var keys = ['sharing', 'borrow_clothes'];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (a[k] && b[k]) {
+      if (a[k] === b[k]) score += 25;
+      else if ((a[k].indexOf('No') > -1 && b[k].indexOf('Yes') > -1) ||
+               (b[k].indexOf('No') > -1 && a[k].indexOf('Yes') > -1)) score -= 15;
+    }
+  }
+  return Math.max(0, Math.min(100, score));
+}
+
+function numRaw(av, bv) {
+  if (isNaN(av) || isNaN(bv)) return 50;
+  var d = Math.abs(av - bv);
+  return d === 0 ? 100 : d <= 0.5 ? 90 : d <= 1 ? 75 : d <= 2 ? 40 : 10;
+}
+function wAvg(vals, w) {
+  var s = 0, ws = 0;
+  for (var i = 0; i < vals.length; i++) { if (!isNaN(vals[i])) { s += vals[i] * w[i]; ws += w[i]; } }
+  return ws ? s / ws : NaN;
+}
+function getLabel(p) {
+  return p >= 90 ? 'Exceptional' : p >= 80 ? 'Excellent' : p >= 70 ? 'Great' : p >= 55 ? 'Good' : 'Fair';
+}
+function maskName(n) {
+  if (!n) return 'Anonymous';
+  var pts = n.trim().split(' ');
+  return pts.length === 1 ? pts[0][0] + '****' : pts[0] + ' ' + pts.slice(1).map(function(p) { return p[0] + '.'; }).join(' ');
+}
+function getSharedTags(a, b) {
+  var t = [];
+  if (a.food_pref && a.food_pref === b.food_pref) t.push(a.food_pref.split(' ')[0]);
+  if (a.sleep_schedule && a.sleep_schedule === b.sleep_schedule) t.push(a.sleep_schedule.split(' ')[0] + ' sleeper');
+  if (a.smoking && a.smoking === b.smoking && a.smoking === 'No') t.push('Non-smoker');
+  if (a.budget && a.budget === b.budget) t.push('Same budget');
+  if (a.stay_duration && a.stay_duration === b.stay_duration) t.push(a.stay_duration);
+  if (a.room_pref && a.room_pref === b.room_pref) t.push(a.room_pref.split(' ')[0] + ' room');
+  if (a.weekend_vibe && a.weekend_vibe === b.weekend_vibe) t.push(a.weekend_vibe.split(' ')[0] + ' weekend');
+  return t.filter(Boolean).slice(0, 5);
+}
+function getDiffTags(a, b) {
+  var t = [];
+  if (a.sleep_schedule && b.sleep_schedule && a.sleep_schedule !== b.sleep_schedule) t.push('Sleep differs');
+  if (a.food_pref && b.food_pref && a.food_pref !== b.food_pref &&
+      a.food_pref.indexOf('Flexible') < 0 && b.food_pref.indexOf('Flexible') < 0) t.push('Food mismatch');
+  if (a.budget && b.budget && a.budget !== b.budget) t.push('Budget gap');
+  return t.slice(0, 2);
+}
+function x(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// === DEMO DATA ===
+// Ghost mirrors the searcher's profile on all scored fields -> always 100%
+function getDemoData(email) {
+  var base = {
+    name: (email.split('@')[0] || 'You'), email: email,
+    gender: 'Female', age: '23',
+    food_pref: 'Strictly Vegetarian',
+    sleep_schedule: 'Night Owl', wakeup_time: '8-9 AM', sleep_time: '12-1 AM',
+    cleanliness_scale: '4', organized_scale: '3',
+    noise_tolerance: '3', sleep_sensitivity: '3',
+    budget: '\u20b920,000 \u2013 \u20b930,000',
+    smoking: 'No', alcohol: "I don't drink",
+    party: 'Occasionally', guest_policy: 'Okay with occasional friends',
+    overnight_guests: 'Okay with a heads-up',
+    weekend_vibe: 'Mix of both', stay_duration: '2 years (full MBA)',
+    room_pref: 'Single room', flat_size: '3 BHK', flat_people: '4',
+    distance_college: 'Less than 2 km',
+    cook_freq: '1-3 days a week', kitchen_pref: 'Occasional snacks & light cooking',
+    sharing: 'Okay - but ask before borrowing', borrow_clothes: 'Okay with asking first',
+    study_habit: 'Mix of both', outings: 'Sometimes',
+    guest_freq: 'Occasionally - a few times a month',
+    smoke_comfort: 'Okay if outside', share_contact: 'Yes', ghost: 'false'
+  };
+
+  var ghost = {
+    name: 'Nimrat Kaur', email: 'mudhar.nimrat@gmail.com',
+    instagram: 'https://instagram.com/nimmmstagram',
+    gender: 'Female', age: base.age,
+    food_pref: base.food_pref,
+    sleep_schedule: base.sleep_schedule, wakeup_time: base.wakeup_time, sleep_time: base.sleep_time,
+    cleanliness_scale: base.cleanliness_scale, organized_scale: base.organized_scale,
+    noise_tolerance: base.noise_tolerance, sleep_sensitivity: base.sleep_sensitivity,
+    budget: base.budget, smoking: base.smoking, alcohol: base.alcohol,
+    party: base.party, guest_policy: base.guest_policy, overnight_guests: base.overnight_guests,
+    weekend_vibe: base.weekend_vibe, stay_duration: base.stay_duration,
+    room_pref: base.room_pref, flat_size: base.flat_size, flat_people: base.flat_people,
+    distance_college: base.distance_college,
+    cook_freq: base.cook_freq, kitchen_pref: base.kitchen_pref,
+    sharing: base.sharing, borrow_clothes: base.borrow_clothes,
+    study_habit: base.study_habit, outings: base.outings,
+    guest_freq: base.guest_freq, smoke_comfort: base.smoke_comfort,
+    share_contact: 'Yes', ghost: 'true'
+  };
+
+  return [
+    base,
+    { name:'Ruchi Garud', email:'ruchi.garud@gmail.com', gender:'Female', age:'35',
+      food_pref:'Strictly Vegetarian', sleep_schedule:'Early Bird',
+      wakeup_time:'6-7 AM', sleep_time:'12-1 AM',
+      cleanliness_scale:'4', organized_scale:'4', noise_tolerance:'3', sleep_sensitivity:'2',
+      budget:'\u20b940,000 \u2013 \u20b950,000', smoking:'No', alcohol:"I don't drink",
+      party:'Occasionally', guest_policy:'Okay with occasional friends', overnight_guests:'Okay with a heads-up',
+      weekend_vibe:'Mix of both', stay_duration:'1 year',
+      room_pref:'Single room', flat_size:'3 BHK', flat_people:'4', distance_college:'Under 4 km',
+      cook_freq:'1-3 days a week', kitchen_pref:'Only for home-cooked meals',
+      sharing:'Okay - but ask before borrowing', borrow_clothes:'Okay with asking first',
+      study_habit:'Mix of both', outings:'Sometimes', guest_freq:'Occasionally - a few times a month',
+      smoke_comfort:'Okay if outside', share_contact:'Yes', ghost:'false' },
+    { name:'Manushi Chillar', email:'', gender:'Female', age:'28',
+      food_pref:'Non-Vegetarian', sleep_schedule:'Night Owl',
+      wakeup_time:'7-8 AM', sleep_time:'After 1 AM',
+      cleanliness_scale:'2', organized_scale:'3', noise_tolerance:'4', sleep_sensitivity:'3',
+      budget:'\u20b930,000 \u2013 \u20b940,000', smoking:'No', alcohol:'Every weekend',
+      party:'No', guest_policy:'Frequent visitors are fine', overnight_guests:'Totally fine',
+      weekend_vibe:'Go out often', stay_duration:'2 years (full MBA)',
+      room_pref:'No preference', flat_size:'2 BHK', flat_people:'4', distance_college:'Less than 2 km',
+      cook_freq:'Never', kitchen_pref:'No cooking - prefer ordering in',
+      sharing:'Yes', borrow_clothes:'Totally fine', study_habit:'Prefer libraries or cafes', outings:'Sometimes',
+      guest_freq:'Frequently', smoke_comfort:'Yes totally fine', share_contact:'Yes', ghost:'false' },
+    ghost
+  ];
+}
+</script>
+</body>
+</html>
